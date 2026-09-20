@@ -25,16 +25,17 @@ export function unhideProject(hidden, name) {
 }
 
 /**
- * How long after a thread's last activity its repo keeps its ground.
+ * How long after a session closes its repo keeps its ground.
  *
  * A `.jsonl` never leaves disk, so left alone the colony grows a zone for every repo you have
- * ever run a session in and never shrinks. "Active today" is the line: a repo earns a plot only
- * while something in it has a live process, or stirred in the last day. Everything older is still
- * on disk, still archivable, still there the moment it moves again — it just stops owning ground.
+ * ever run a session in and never shrinks. The line is the live session: a repo earns a plot
+ * only while it has an open Claude session (a live process), plus a short grace so a repo whose
+ * session was just closed lingers instead of blinking off. Everything older is still on disk,
+ * still archivable, still there the moment a session opens again — it just stops owning ground.
  */
-export const ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000
+export const ACTIVE_WINDOW_MS = 30 * 60 * 1000
 
-/** True while a thread's repo should hold ground: a live process, or activity inside the window. */
+/** True while a thread's repo should hold ground: a live process, or closed inside the grace window. */
 export function isActiveToday(thread, now = Date.now()) {
   if (thread.hasLiveProcess === true) return true
   return now - (thread.lastActivityAt || thread.createdAt || 0) < ACTIVE_WINDOW_MS

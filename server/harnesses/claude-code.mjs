@@ -457,7 +457,7 @@ function mergeThread(existing, next) {
 function toThread(t) {
   const {
     desktopSessionId, desktopSessionIds, cliSessionId, bridgeSessionId,
-    titled, hasLiveProcess, transcriptFile, recordActivityAt, ...rest
+    titled, transcriptFile, recordActivityAt, ...rest
   } = t
   return {
     ...rest,
