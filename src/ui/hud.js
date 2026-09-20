@@ -2,6 +2,7 @@ import { PRESETS, PLANETS_ORDER } from './hud-data.js'
 import { PLANETS } from '../world/planet.js'
 import { TIMES, systemTimeOfDay } from '../world/sky.js'
 import { STATUS_LABEL } from '../game/colony.js'
+import { filterReopenCatalog } from '../game/reopen.js'
 import { FACE, FRAME_COLS, FRAME_ROWS } from '../agents/faces.js'
 import { PLOT_PALETTE, hashString } from '../world/plots.js'
 
@@ -42,6 +43,8 @@ const ICON = {
   back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>`,
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.7a8 8 0 0 1-8.5 8 9.3 9.3 0 0 1-2.7-.4L4.5 21l1.4-4.1a7.9 7.9 0 0 1-2.4-5.7A8 8 0 0 1 12 3.6a8 8 0 0 1 8.5 8.1z"/><path d="M12 8.6v5.4M9.3 11.3h5.4"/></svg>`,
   folder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.4A1.4 1.4 0 0 1 4.4 6h4.2l2 2.5h7A1.4 1.4 0 0 1 19 9.9v7.7a1.4 1.4 0 0 1-1.4 1.4H4.4A1.4 1.4 0 0 1 3 17.6z"/></svg>`,
+  reopen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v4.5h-4.5"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>`,
   copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>`,
   locate: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.6"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6"/></svg>`,
   orbit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10.2" ry="4.6" transform="rotate(-24 12 12)"/><circle cx="21" cy="8.2" r="1.5" fill="currentColor" stroke="none"/></svg>`,
@@ -463,6 +466,18 @@ export class Hud {
     on('#btn-copy-path', 'click', () => this.actions.copyProjectPath?.())
     on('#btn-hide-project', 'click', () => this.actions.hideProject?.())
     on('#btn-hidden-toggle', 'click', () => this.toggleHiddenList())
+    on('#btn-reopen', 'click', () => this.toggleReopen())
+    on('#btn-close-reopen', 'click', () => this.toggleReopen(false))
+    const search = this.$('#reopen-search')
+    search.addEventListener('input', () => this._renderReopen())
+    // The global key handler ignores fields the user is typing in, so the panel closes its
+    // own Escape from the search box.
+    search.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        this.toggleReopen(false)
+      }
+    })
     on('#btn-locate', 'click', () => this.actions.focusProject?.(this.project?.name))
     on('#btn-close-project', 'click', () => this.actions.closeProject?.())
     on('.help', 'click', (e) => {
@@ -588,6 +603,136 @@ export class Hud {
   _syncHiddenList() {
     this.$('#btn-hidden-toggle').setAttribute('aria-expanded', String(this.hiddenOpen))
     this.$('.hidden-projects').hidden = !this.hiddenOpen
+  }
+
+  /**
+   * The full catalogue behind the "Rouvrir une colonie" panel — every repo you have a thread
+   * in, dormant ones included. Held whole so the search can filter it in place without a round
+   * trip; the panel is closed most of the time, so the list is only rebuilt when it changed.
+   */
+  setReopen(catalog) {
+    this._reopenCatalog = catalog || []
+    this._renderReopen()
+  }
+
+  /** Repaint the reopen list against the current search box, keeping which repos are expanded. */
+  _renderReopen() {
+    const catalog = this._reopenCatalog || []
+    const query = this.$('#reopen-search').value
+    const list = filterReopenCatalog(catalog, query)
+    const expanded = this._reopenExpanded || (this._reopenExpanded = new Set())
+
+    const signature =
+      `${query}~` +
+      list
+        .map((r) => `${r.name}:${r.live ? 1 : 0}:${r.conversations.length}:${r.lastActivityAt}:${r.path ? 1 : 0}:${expanded.has(r.name) ? 1 : 0}`)
+        .join('|')
+    if (this._last.reopen === signature) return
+    this._last.reopen = signature
+
+    const wrap = this.$('.reopen-list')
+    const scroll = wrap.scrollTop
+    wrap.innerHTML = ''
+    if (!list.length) {
+      const empty = document.createElement('div')
+      empty.className = 'reopen-empty'
+      empty.textContent = catalog.length ? 'Aucun repo ne correspond.' : 'Aucun repo connu pour l’instant.'
+      wrap.appendChild(empty)
+      return
+    }
+
+    for (const repo of list) {
+      const accent = PLOT_PALETTE[hashString(repo.name) % PLOT_PALETTE.length]
+      const isOpen = expanded.has(repo.name)
+      const n = repo.conversations.length
+
+      const row = document.createElement('div')
+      row.className = 'reopen-repo'
+
+      const head = document.createElement('div')
+      head.className = 'reopen-repo-head'
+
+      const toggle = document.createElement('button')
+      toggle.type = 'button'
+      toggle.className = 'reopen-repo-toggle'
+      toggle.setAttribute('aria-expanded', String(isOpen))
+      toggle.title = `${n} conversation${n === 1 ? '' : 's'} — déplier`
+      toggle.innerHTML =
+        `<i class="swatch" style="background:${hex(accent)};color:${hex(accent)}"></i>` +
+        `<span class="n">${escapeHtml(repo.name)}</span>` +
+        (repo.live ? '<i class="live-dot" title="Déjà sur la carte"></i>' : '') +
+        `<span class="count">${n}</span>`
+      toggle.addEventListener('click', () => {
+        if (expanded.has(repo.name)) expanded.delete(repo.name)
+        else expanded.add(repo.name)
+        this._renderReopen()
+      })
+
+      const launch = document.createElement('button')
+      launch.type = 'button'
+      launch.className = 'btn launch'
+      launch.innerHTML = `${ICON.plus} Lancer`
+      launch.title = repo.path ? `Lancer une session dans ${repo.path}` : 'Aucun dossier connu sur le disque'
+      launch.disabled = !repo.path
+      launch.addEventListener('click', () => {
+        this.actions.launchProject?.(repo.path, repo.harness, repo.name)
+        this.toggleReopen(false)
+      })
+
+      head.append(toggle, launch)
+      row.appendChild(head)
+
+      if (isOpen) {
+        const convs = document.createElement('div')
+        convs.className = 'reopen-convs'
+        for (const c of repo.conversations) {
+          const conv = document.createElement('div')
+          conv.className = 'reopen-conv'
+          conv.innerHTML =
+            `<span class="t">${escapeHtml(c.title)}</span>` +
+            `<span class="when">${ago(c.lastActivityAt)}</span>`
+          const resume = document.createElement('button')
+          resume.type = 'button'
+          resume.className = 'btn ghost resume'
+          resume.textContent = 'Reprendre'
+          resume.disabled = c.canOpen === false
+          resume.title = c.canOpen === false ? 'Cette conversation ne peut pas être rouverte' : 'Rouvrir cette conversation'
+          resume.addEventListener('click', () => {
+            this.actions.reopenThread?.(c.harness, c.ref, c.harnessName)
+            this.toggleReopen(false)
+          })
+          conv.appendChild(resume)
+          convs.appendChild(conv)
+        }
+        row.appendChild(convs)
+      }
+
+      wrap.appendChild(row)
+    }
+    wrap.scrollTop = scroll
+  }
+
+  /**
+   * Open or close the reopen panel. Slides in over the sidebar the way settings does, and the
+   * two are mutually exclusive — opening one dismisses the other.
+   */
+  toggleReopen(force) {
+    const panel = this.$('.reopen')
+    const open = force ?? panel.classList.contains('closed')
+    if (open) this.toggleSettings(false)
+    panel.classList.toggle('closed', !open)
+    panel.inert = !open
+    this.$('#btn-reopen').setAttribute('aria-pressed', String(open))
+    const side = this.$('.side')
+    side.classList.toggle('covered', open)
+    side.inert = open
+    if (open) {
+      const input = this.$('#reopen-search')
+      input.focus({ preventScroll: true })
+      input.select()
+    } else if (panel.contains(document.activeElement)) {
+      this.$('#btn-reopen').focus({ preventScroll: true })
+    }
   }
 
   /**
@@ -911,6 +1056,13 @@ export class Hud {
   toggleSettings(force) {
     const panel = this.$('.settings')
     const open = force ?? panel.classList.contains('closed')
+    // Settings and the reopen panel share the sidebar's slot: only one may be up at a time.
+    if (open) {
+      const reopen = this.$('.reopen')
+      reopen.classList.add('closed')
+      reopen.inert = true
+      this.$('#btn-reopen').setAttribute('aria-pressed', 'false')
+    }
     panel.classList.toggle('closed', !open)
     this.$('#btn-settings').setAttribute('aria-pressed', String(open))
     // Settings replaces the sidebar in its existing slot, including for keyboard users.
@@ -1077,7 +1229,10 @@ const TEMPLATE = `
 
   <div class="side-body">
     <div class="projects-pane">
-      <div class="sec-head"><span>Repos</span></div>
+      <div class="sec-head">
+        <span>Repos</span>
+        <button type="button" class="btn ghost reopen-open" id="btn-reopen" title="Rouvrir une colonie — rappeler un repo dormant">${ICON.reopen} Rouvrir</button>
+      </div>
       <div class="projects"></div>
       <div class="hidden-block" hidden>
         <button type="button" class="hidden-toggle" id="btn-hidden-toggle" aria-expanded="false">
@@ -1125,6 +1280,15 @@ const TEMPLATE = `
 <div class="settings panel closed" inert>
   <header>Settings <button class="btn icon ghost" id="btn-close-settings" title="Close">${ICON.close}</button></header>
   <div class="body"></div>
+</div>
+
+<div class="reopen panel closed" inert>
+  <header>Rouvrir une colonie <button class="btn icon ghost" id="btn-close-reopen" title="Fermer">${ICON.close}</button></header>
+  <div class="reopen-search">
+    ${ICON.search}
+    <input type="search" id="reopen-search" placeholder="Chercher un repo…" autocomplete="off" spellcheck="false" aria-label="Chercher un repo">
+  </div>
+  <div class="reopen-list"></div>
 </div>
 
 <div class="thread-pop panel">

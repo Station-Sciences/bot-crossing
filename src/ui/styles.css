@@ -264,6 +264,262 @@ body {
   border-radius: 8px;
 }
 
+/* ── reopen a colony ───────────────────────────────────────────────────────────────── */
+
+/* Slides into the sidebar's slot the way settings does. */
+.reopen {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: 320px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.reopen.closed {
+  transform: translateX(calc(100% + 20px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reopen header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  font-weight: 650;
+  font-size: 15px;
+  flex: none;
+}
+
+.reopen-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 10px;
+  padding: 0 11px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  flex: none;
+}
+
+.reopen-search svg {
+  width: 15px;
+  height: 15px;
+  color: var(--dim);
+  flex: none;
+}
+
+.reopen-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.reopen-search input::placeholder {
+  color: var(--dim);
+}
+
+.reopen-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 9px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.reopen-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.reopen-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+}
+
+.reopen-empty {
+  padding: 18px 12px;
+  color: var(--dim);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.reopen-repo {
+  border-radius: 10px;
+}
+
+.reopen-repo-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 3px 3px 0;
+}
+
+.reopen-repo-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease;
+  pointer-events: auto;
+}
+
+.reopen-repo-toggle:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.reopen-repo-toggle .swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: none;
+  box-shadow: 0 0 9px currentColor;
+}
+
+.reopen-repo-toggle .n {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reopen-repo-toggle .count {
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+.reopen-repo-toggle::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 4px solid currentColor;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  opacity: 0.55;
+  flex: none;
+  transition: transform 140ms ease;
+}
+
+.reopen-repo-toggle[aria-expanded='true']::after {
+  transform: rotate(90deg);
+}
+
+/* A repo that still holds ground on the map. */
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7fd39a;
+  box-shadow: 0 0 8px #7fd39a;
+  flex: none;
+}
+
+.reopen .launch {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex: none;
+}
+
+.reopen .launch svg {
+  width: 14px;
+  height: 14px;
+}
+
+.reopen-convs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px 8px 22px;
+}
+
+.reopen-conv {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+
+.reopen-conv:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.reopen-conv .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.reopen-conv .when {
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.reopen .resume {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  flex: none;
+}
+
+.reopen .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* The opener button living in the Repos section header. */
+.side .sec-head .reopen-open {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.side .sec-head .reopen-open svg {
+  width: 13px;
+  height: 13px;
+}
+
+.side .sec-head .reopen-open[aria-pressed='true'] {
+  color: #ffb193;
+}
+
 .group {
   margin-top: 14px;
 }
@@ -1395,6 +1651,7 @@ kbd {
    that corner, and the rail becomes a strip along the top. */
 @media (max-width: 820px) {
   .settings,
+  .reopen,
   .side {
     width: min(320px, calc(100vw - 28px));
   }
@@ -1482,7 +1739,8 @@ kbd {
     min-height: 40px;
   }
 
-  .settings {
+  .settings,
+  .reopen {
     top: calc(var(--edge) + var(--safe-t));
     left: var(--edge);
     right: var(--edge);
@@ -1490,7 +1748,8 @@ kbd {
     width: auto;
     border-radius: 18px;
   }
-  .settings.closed {
+  .settings.closed,
+  .reopen.closed {
     transform: translateY(calc(100% + 40px));
   }
   .settings header {

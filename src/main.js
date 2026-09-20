@@ -24,6 +24,7 @@ import {
   revealFolder,
 } from './game/api.js'
 import { hideProject, hiddenCatalog, unhideProject } from './game/hidden-projects.js'
+import { buildReopenCatalog } from './game/reopen.js'
 import { withErrands } from './game/errands.js'
 
 /**
@@ -178,6 +179,46 @@ const actions = {
       setTimeout(poll, 6000)
     } catch (err) {
       hud.toast(err.message || 'Could not start a thread there', 'err')
+    }
+  },
+
+  /**
+   * Start a session in any repo, live or dormant — the engine behind the "Rouvrir une colonie"
+   * panel. Same round trip as `newConversation`, but the folder and harness come straight from
+   * the catalogue (a dormant repo has no plot, so `pathForProject` would find nothing).
+   */
+  launchProject: async (folder, harness, name) => {
+    if (!folder) {
+      hud.toast('No folder on disk for that project', 'err')
+      return
+    }
+    try {
+      const shown = await newSession(folder, harness || undefined, settings.get('openIn'))
+      const label = harnessLabel(harness)
+      hud.toast(`New session in ${name} — ${shown.via === 'terminal' ? `${label} in a terminal` : `opening ${label}`}`)
+      // Its zone appears on the map once the new session has a record to scan.
+      setTimeout(poll, 6000)
+    } catch (err) {
+      hud.toast(err.message || 'Could not start a session there', 'err')
+    }
+  },
+
+  /**
+   * Resume one of a repo's past conversations from the reopen panel. The `ref` is opaque — it
+   * goes straight back to whichever harness handed it out (see `api.openThread`).
+   */
+  reopenThread: async (harness, ref, harnessName) => {
+    if (!ref) {
+      hud.toast('That conversation cannot be reopened', 'err')
+      return
+    }
+    try {
+      const shown = await openThread({ harness, ref }, settings.get('openIn'))
+      const name = harnessName || 'your harness'
+      hud.toast(shown.via === 'terminal' ? `Opened ${name} in a terminal` : `Opened in ${name}`)
+      setTimeout(poll, 1800)
+    } catch (err) {
+      hud.toast(err.message || 'Could not reopen that conversation', 'err')
     }
   },
 
@@ -956,6 +997,10 @@ function applyThreads(list) {
   }
   // Which also repaints the legend, so the open zone's chip is lit by the same pass.
   syncProject()
+
+  // The reopen panel lists every repo, dormant ones included, so it is fed from the full
+  // scanned list rather than from what the colony chose to draw.
+  hud.setReopen(buildReopenCatalog(threads))
 
   // Zones only move when their own footprint changes, and when one does the colony file
   // learns about it — so the map you built up a memory of survives a reload.
