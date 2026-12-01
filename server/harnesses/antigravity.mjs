@@ -144,7 +144,7 @@ async function summaries(home) {
       // Private state that drifts between versions: probe the columns before naming them.
       const cols = new Set(handle.prepare(`PRAGMA table_info(conversation_summaries)`).all().map((r) => r.name))
       if (cols.has('conversation_id')) {
-        const want = ['title', 'workspace_uris', 'status', 'killed', 'last_modified_time', 'parent_conversation_id', 'not_fully_idle', 'last_user_input_time']
+        const want = ['title', 'workspace_uris', 'status', 'killed', 'last_modified_time', 'parent_conversation_id', 'not_fully_idle', 'last_user_input_time', 'agent_name']
         const pick = want.filter((c) => cols.has(c))
         const sql = `SELECT conversation_id${pick.map((c) => `, ${c}`).join('')} FROM conversation_summaries`
         for (const r of handle.prepare(sql).all()) {
@@ -155,7 +155,10 @@ async function summaries(home) {
             status: String(r.status || ''),
             killed: Boolean(Number(r.killed)),
             updatedAt: timeOf(r.last_modified_time),
-            child: Boolean(r.parent_conversation_id),
+            // A sub-agent names its parent — except a workflow's workers (`run_workflow`), which
+            // the app files with an agent name (`self`) and no parent at all. Your own
+            // conversations never carry an agent name, so either mark is a worker.
+            child: Boolean(r.parent_conversation_id || clean(r.agent_name)),
             // Idle as far as the model goes, but something it started is still going — a command
             // left running in the background, say.
             busy: Boolean(Number(r.not_fully_idle)),

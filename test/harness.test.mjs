@@ -733,6 +733,22 @@ test('an Antigravity command left running in the background is work, and an erra
   await fsp.rm(home, { recursive: true, force: true })
 })
 
+test("an Antigravity workflow's worker is not a thread of its own, though the app gives it no parent", async () => {
+  const home = await fakeAntigravity([{ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'catalog these pages' }])
+  // As the app files a `run_workflow` worker: an agent name (`self`), the parent left blank.
+  const { DatabaseSync } = await import('node:sqlite')
+  const idx = new DatabaseSync(path.join(home, 'conversation_summaries.db'))
+  idx.exec(`CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, title text, workspace_uris text,
+    status text, killed numeric, last_modified_time datetime, parent_conversation_id text, agent_name text)`)
+  idx.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, 0, ?, ?, ?)').run(
+    SESSION_ID, '', '[]', 'CASCADE_RUN_STATUS_IDLE', new Date().toISOString().replace('T', ' '), '', 'self'
+  )
+  idx.close()
+  const h = await antigravityWith(home)
+  assert.deepEqual(await h.scanThreads(), [])
+  await fsp.rm(home, { recursive: true, force: true })
+})
+
 test("an Antigravity sub-agent's own conversation is not a thread of its own", async () => {
   const home = await fakeAntigravity([{ type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'subtask' }])
   await fakeAntigravitySummaries(home, [{ id: SESSION_ID, parent: '11111111-2222-3333-4444-555555555555' }])
