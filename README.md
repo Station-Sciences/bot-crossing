@@ -75,7 +75,7 @@ than have you work around it.
 
 | In the colony | In your threads |
 | --- | --- |
-| One hex zone | One repo. Bigger repos claim more tiles — one per seven threads, grown as a contiguous blob from the middle outward. A zone stays where it is: see below |
+| One hex zone | One repo. Bigger repos claim more tiles — one per five threads, so the bots have room beside their buildings, grown as a contiguous blob from the middle outward. A zone stays where it is: see below |
 | One bot + one building | One session |
 | A bot with no building of its own | An errand that session has out right now — a subagent |
 | How finished a building looks | How large its transcript is, on a log scale |
