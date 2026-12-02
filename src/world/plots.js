@@ -58,8 +58,12 @@ export const DECK_TOP = 0.45
 const DECK_SKIRT = 0.4
 /** The whole prism: the rim you can see, plus the skirt buried under it. */
 const DECK_HEIGHT = DECK_TOP + DECK_SKIRT
-/** Building slots per cell: one in the middle and six around it. */
-const SLOTS_PER_CELL = 7
+/**
+ * Threads a cell is dealt before the zone grows another. A cell has seven building slots (one
+ * in the middle and six around it), but filling all seven leaves the bots no ground of their
+ * own to stand on beside their buildings, so a zone grows while it still has room to spare.
+ */
+const THREADS_PER_CELL = 5
 const MAX_CELLS = 9
 
 /**
@@ -115,7 +119,7 @@ function hexRing(radius) {
 }
 
 const cellsNeeded = (threadCount) =>
-  Math.max(1, Math.min(MAX_CELLS, Math.ceil(threadCount / SLOTS_PER_CELL)))
+  Math.max(1, Math.min(MAX_CELLS, Math.ceil(threadCount / THREADS_PER_CELL)))
 
 /**
  * Hand out cells to projects, keeping every zone exactly where it already is.

@@ -609,7 +609,12 @@ export class Colony {
     this._rebuildNavigation()
     for (const member of roster) {
       const entry = this.buildings.get(member.id)
-      member.site = this._workSite(this.plots.get(entry.plot), entry, entry.slot)
+      const plot = this.plots.get(entry.plot)
+      member.site = this._workSite(plot, entry, entry.slot)
+      // Its own zone, with a bot's width to spare: a working bot's round of its building and
+      // an idler's wander both pick spots, and a spot past the border is in somebody else's
+      // yard, or on the grass.
+      member.keepIn = (x, z) => plot.containsWorld(x, z, AGENT_RADIUS)
     }
     this._syncFaunaSites()
     this.stats = { ...stats, done: stats.celebrating }
@@ -1033,14 +1038,15 @@ export class Colony {
     }
     if (!onPlot(site)) {
       const inward = new THREE.Vector3(b.x - Math.cos(a) * stand, 0, b.z - Math.sin(a) * stand)
-      if (onPlot(inward)) site = inward
+      // Neither side is on the plot: start from the building itself, which always is.
+      site = onPlot(inward) ? inward : new THREE.Vector3(b.x, 0, b.z)
     }
     // Pick against the complete, current map, including scaffolds about to rise. A grid
     // cell alone is insufficient: it can still be inside a building's keep-out radius.
-    const free = this.nav?.nearestClear(site.x, site.z, PLOT_CELL, (x, z) => {
-      const cell = worldToHex(x, z)
-      return plot.cellKeys.has(`${cell.q},${cell.r}`)
-    }) || this.nav?.nearestClear(site.x, site.z, PLOT_CELL * 2)
+    // Only ever on its own plot: a crowded zone with no clear ground near the building used
+    // to fall back to the nearest clear ground anywhere, which is the zone next door, and the
+    // bot worked from there for good. Better a spot a little tight against a building at home.
+    const free = this.nav?.nearestClear(site.x, site.z, PLOT_CELL * 2, (x, z) => onPlot({ x, z }))
     if (free) site.set(free.x, 0, free.z)
     return site
   }
