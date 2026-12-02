@@ -609,7 +609,12 @@ export class Colony {
     this._rebuildNavigation()
     for (const member of roster) {
       const entry = this.buildings.get(member.id)
-      member.site = this._workSite(this.plots.get(entry.plot), entry, entry.slot)
+      const plot = this.plots.get(entry.plot)
+      member.site = this._workSite(plot, entry, entry.slot)
+      // Its own zone, with a bot's width to spare: a working bot's round of its building and
+      // an idler's wander both pick spots, and a spot past the border is in somebody else's
+      // yard, or on the grass.
+      member.keepIn = (x, z) => plot.containsWorld(x, z, AGENT_RADIUS)
     }
     this._syncFaunaSites()
     this.stats = { ...stats, done: stats.celebrating }

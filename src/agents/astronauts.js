@@ -578,6 +578,8 @@ export class Astronauts {
       site: entry.site ? entry.site.clone() : new THREE.Vector3(),
       // The thing being worked on, and where round it this astronaut is standing to do it.
       anchor: entry.anchor ? entry.anchor.clone() : null,
+      // Where its own spots may be: its zone. See the roster in colony.js.
+      keepIn: entry.keepIn || null,
       workSpot: new THREE.Vector3(),
       workAt: 0,
       pos: start,
@@ -684,6 +686,7 @@ export class Astronauts {
       }
     }
     if (entry.anchor) (agent.anchor ||= new THREE.Vector3()).copy(entry.anchor)
+    agent.keepIn = entry.keepIn || null
     if (entry.status !== agent.status) {
       agent.status = entry.status
       this._applyStatus(agent, entry.status)
@@ -935,7 +938,10 @@ export class Astronauts {
           // Idlers potter around their plot, and `_drift` owns their velocity outright.
           this._drift(agent, dt, elapsed)
         } else if (agent.status === 'working' && agent.anchor) {
-          this._workRound(agent, dt, elapsed)
+          // Arrived off its own zone (walking back from a drop, say): back onto it first, and
+          // only then round the building.
+          const offZone = agent.keepIn && !agent.keepIn(agent.pos.x, agent.pos.z)
+          if (!(offZone && this._closeIn(agent, dt, elapsed))) this._workRound(agent, dt, elapsed)
         } else {
           // Everybody else has arrived and stays: a thread that has gone quiet has sat down
           // on the floor, one that is working is at its building. Velocity is zeroed rather
@@ -1185,6 +1191,7 @@ export class Astronauts {
         const wx = agent.site.x + Math.cos(a) * r
         const wz = agent.site.z + Math.sin(a) * r
         if (this.nav?.isBlocked(wx, wz) || this.nav?.insideKeep(wx, wz)) continue
+        if (agent.keepIn && !agent.keepIn(wx, wz)) continue
         if (this.nav && !this.nav.clearWalk(agent.pos.x, agent.pos.z, wx, wz)) continue
         if (this._crowded(wx, wz, agent)) continue
         agent.wander.set(wx, 0, wz)
@@ -1302,6 +1309,7 @@ export class Astronauts {
         const wx = agent.anchor.x + Math.cos(a) * radius
         const wz = agent.anchor.z + Math.sin(a) * radius
         if (this.nav?.isBlocked(wx, wz) || this.nav?.insideKeep(wx, wz)) continue
+        if (agent.keepIn && !agent.keepIn(wx, wz)) continue
         if (this.nav && !this.nav.clearWalk(agent.pos.x, agent.pos.z, wx, wz)) continue
         if (this._crowded(wx, wz, agent)) continue
         agent.workSpot.set(wx, 0, wz)
