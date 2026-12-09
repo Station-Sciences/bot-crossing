@@ -13,6 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { present } from '../server/api.mjs'
+import { openInTerminal } from '../server/lib/terminal.mjs'
 import { withServer } from './support/with-server.mjs'
 import { withEnv, withPlatform, fakeExecutable } from './support/env.mjs'
 
@@ -33,11 +34,13 @@ test('asked for a terminal, present never opens the app instead', async () => {
   assert.match((await present({ ok: true, url: '', command: gone }, 'terminal')).error, /not on this machine/)
 })
 
-test('asked for a terminal on Windows, present says so rather than trying', async () => {
-  const command = { argv: ['/bin/true'], cwd: os.tmpdir() }
-  const shown = await withPlatform('win32', () => present({ ok: true, url: '', command }, 'terminal'))
+test('asked for a terminal on Windows, openInTerminal routes to the Windows opener', async () => {
+  // present() would spawn a real window here, so go through the door it uses. A folder that does
+  // not exist stops the Windows opener before anything is spawned.
+  const cwd = path.join(os.tmpdir(), 'definitely-not-here-xyz')
+  const shown = await withPlatform('win32', () => openInTerminal([path.resolve('/bin/true')], cwd))
   assert.equal(shown.ok, false)
-  assert.match(shown.error, /Windows/)
+  assert.match(shown.error, /not a directory/)
 })
 
 test("an adapter's own refusal passes through whatever the page asked for", async () => {
